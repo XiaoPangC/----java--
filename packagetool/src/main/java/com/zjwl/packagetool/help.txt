@@ -1,0 +1,85 @@
+java打包工具版本使用说明2.1：
+注意：包必须检查是否有自定义权限，有则需要把母包修改才能使用打包工具
+用法: package <command> [options]
+       package --version
+       package --help
+
+支持功能：
+0、渠道包打包
+1、华为渠道分包
+2、市场广告包分包
+3、更新母包 参数 --in
+4、广告包 换广告渠道打包
+5、微端换参数（换游戏）
+
+1、包通用参数
+taskType                打包任务类型 默认0 详细如上
+in                      导入包的路径                                  必要
+decompile_path          指定解包目录（有此参数则工具不重新解包）
+out-apk-path            导出包的路径
+out-apk-name            导出包的文件名
+package-name            包名
+app-name                手机桌面显示的应用名称
+app-icon                手机桌面显示的icon名字
+app-icon-conner         自动加角标
+app-splash              闪屏
+app-version-code        应用版本号
+app-version-name        应用版本名
+target-sdk              系统兼容最高版本sdk
+min-sdk                 系统兼容最低版本sdk
+ks-path                 KeyStore签名文件路径，不传则默认使用工具类签名
+ks-key-alias            KeyStore别名
+ks-pass                 KeyStore密码
+sdk-config              sdk的配置文件
+sign                    签名版本，1或者2，默认1
+need-sdk-privacy-activity 是否需要SDK的隐私页面1和0
+2、自己SDK参数(动态配置，根据根目录的SDKSubject.properties配置文件去配置，传值的时候按照配置名-值去传，会自动修改meta的对应名字的值)
+例子：
+SDKSubject.properties配置如下
+sdkKeyParams=GOWAN_ChanleId,GOWAN_GAMEID
+工具传参如下
+--GOWAN_GAMEID 380
+--GOWAN_ChanleId 270465
+
+3、渠道打包参数
+platform-id             渠道id
+platform-name           渠道名，大写驼峰如：BaiZhi
+***                     渠道参数：在渠道文件sdkconfig.properties内根据sdk.metadata.params配置
+platform-res-path       这个可以指定需合并的资源路径，不分渠道
+sdk-subject-path        非必，主体配置路径
+4、广告打包参数GOWAN_GAMEID
+advert-name             广告名
+advert-min              广告记录最低充值额度，大于此金额才上报
+***                     广告参数：在metainf中配置，不需要设置
+-----旧版本参数-----
+sdkParams               广告参数
+
+功能示例：
+1、合并角标
+mergeIcon --icon 图标 --conner 角标
+一次性合并角标（需要把所有角标都放在当前目录的icon_conner文件夹） mergeIcon --icon 图标
+
+2、打包（媒体数据包）（头条广点通）
+package --in sdkconfig.propertiesapk路径 --package-name 包名 --app-icon 图标 --out-apk-name 导出apk文件名 --app-name 手机应用名 --advert-name 媒体名（TOUTIAO,GDT） --sdkParams 媒体参数（yxxls,184344）
+
+3、渠道打包
+package --in apk路径 --platform-name 渠道名（驼峰大写开头） 渠道参数（--HS_APPID 1 --HS_CLIENTID 1 --HS_CLIENTKEY 1） --package-name 包名 --app-icon 图标 --app-name 仙凡幻想 --app-icon-conner 角标路径
+
+4、微端打包
+文件夹内放配置，然后遍历配置打包
+
+5、代码升级功能
+package --in apk路径
+
+完整示例：
+头条媒体转化SDK包
+java -jar packagetool.jar package --in jddmx0301_toutiao.apk --advert-name TOUTIAO --sdkParams 568576
+java -jar packagetool.jar package --in jhg.apk --package-name com.jhyx.game.xezc01 --advert-name TOUTIAO --TOUTIAO_APPID 660624 -need-sdk-privacy-activity 1 --sign 2
+渠道手游包
+java -jar packagetool.jar package --in D:\apk\gowan\xfhx\xfhx-1.6.5.apk --platform-name BeiJing233 --appkey_bj233 1105065595 --package-name com.shyu.xfhx.meta --app-icon D:\company_androidstudio_workspace\gowan\android_gowan_packagetool_java\Data\Images\icon\xfhx_icon_ori.png --target-sdk 22 --min-sdk 19 --app-name 仙凡幻想
+
+母包渠道更新SDK出包：
+java -jar packagetool.jar package --in jhg.apk --package-name com.jhyx.game.xezc01 --platform-name jhyx
+
+
+

@@ -1,0 +1,2 @@
+include  ':packagetool'
+rootProject.name='android_gowan_packagetool_java'
