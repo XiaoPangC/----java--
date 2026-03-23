@@ -33,6 +33,7 @@ public class PackInfo {
     private String keyStorePwd;//=ConfigLocalConsts.getLocalKeystorePassword();
     private boolean useV2Sign;
     private boolean needSDKPrivacyActivity;
+    private Boolean resizeableActivity;
 
     public boolean isNeedSDKPrivacyActivity() {
         return needSDKPrivacyActivity;
@@ -40,6 +41,14 @@ public class PackInfo {
 
     public void setNeedSDKPrivacyActivity(boolean needSDKPrivacyActivity) {
         this.needSDKPrivacyActivity = needSDKPrivacyActivity;
+    }
+
+    public Boolean getResizeableActivity() {
+        return resizeableActivity;
+    }
+
+    public void setResizeableActivity(Boolean resizeableActivity) {
+        this.resizeableActivity = resizeableActivity;
     }
     public boolean isUseV2Sign() {
         return useV2Sign;

@@ -22,3 +22,7 @@ local.properties
 
 # Log files
 *.log
+
+# 渠道
+TapLogin/
+oaid/

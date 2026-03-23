@@ -5,12 +5,12 @@ import com.zjwl.packagetool.model.PackControlVO;
 import com.zjwl.packagetool.model.PackInfo;
 import com.zjwl.packagetool.util.CrashUtil;
 import com.zjwl.packagetool.util.FileUtil;
+import com.zjwl.packagetool.util.XmlUtils;
 import com.zjwl.packagetool.util.print.FLogger;
 
 import org.dom4j.Document;
 import org.dom4j.DocumentException;
 import org.dom4j.Element;
-import org.dom4j.Namespace;
 import org.dom4j.io.OutputFormat;
 import org.dom4j.io.SAXReader;
 import org.dom4j.io.XMLWriter;
@@ -306,8 +306,10 @@ public class ValuesManager {
         try {
             document = reader.read(new File(path));
         } catch (DocumentException e) {
-            CrashUtil.writelog(e, true);
-            System.exit(0);
+            String info = XmlUtils.getXmlFileDebugInfo(path);
+            FLogger.d("ValuesManager.parseXmlFileGetRoot 解析失败: " + info);
+            FLogger.Ex(e);
+            CrashUtil.writelog(new Exception("ValuesManager.parseXmlFileGetRoot 解析失败: " + info, e), true);
         }
         //3.获取根节点
 //        Element root = document.getRootElement();

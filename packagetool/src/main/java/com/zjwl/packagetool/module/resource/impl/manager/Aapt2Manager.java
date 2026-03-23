@@ -1,7 +1,6 @@
 package com.zjwl.packagetool.module.resource.impl.manager;
 
 import com.zjwl.packagetool.constant.ConfigLocalConsts;
-import com.zjwl.packagetool.module.resource.module.yml.ApkToolYmlApi;
 import com.zjwl.packagetool.util.ExeCmdInSubProcessUtil;
 import com.zjwl.packagetool.util.FileUtil;
 import com.zjwl.packagetool.util.print.FLogger;
@@ -22,7 +21,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,9 +31,7 @@ import java.util.regex.Pattern;
 import brut.androlib.ApkBuilder;
 import brut.androlib.Config;
 import brut.androlib.exceptions.AndrolibException;
-import brut.common.BrutException;
 import brut.directory.ExtFile;
-import brut.util.OS;
 
 import static com.zjwl.packagetool.util.PrintUtil.print;
 
@@ -56,7 +52,9 @@ public class Aapt2Manager {
      * @param gameDecompilePath 需要生成差异文件的工作环境
      */
     public static void changeRIds(String gamePublicXmlPath, String sdkPublicXmlPath, String smaliPath, String gameDecompilePath) throws InterruptedException {
-        if (!new File(gameDecompilePath + File.separator + "ids.txt").exists()) {
+        String idsTxtPath = gameDecompilePath + File.separator + "ids.txt";
+        String aapt2IdsTxtPath = gameDecompilePath + File.separator + "aapt2ids.txt";
+        if (!new File(idsTxtPath).exists() && !new File(aapt2IdsTxtPath).exists()) {
             File m = new File(gameDecompilePath + File.separator + "AndroidManifest.xml");
             File r = new File(gameDecompilePath + File.separator + "res");
             String resDir = gameDecompilePath + File.separator + "resapk";
@@ -87,39 +85,6 @@ public class Aapt2Manager {
             } catch (IOException e) {
                 throw new RuntimeException(e);
             }
-//先利用apktool构建资源apk，获取最准确的id
-
-            Config c=new Config();
-            c.mFrameworkDirectory=ConfigLocalConsts.getLocalResPathFramework();
-            c.mAaptVersion=2;
-            
-            // 尝试通过反射设置 aaptPath
-            String aaptPath = ConfigLocalConsts.getAapt2Path();
-            boolean setSuccess = false;
-            try {
-                java.lang.reflect.Field f = c.getClass().getDeclaredField("mAaptPath");
-                f.setAccessible(true);
-                f.set(c, aaptPath);
-                setSuccess = true;
-//                print("成功通过反射设置 mAaptPath: " + aaptPath);
-            } catch (Exception e) { }
-
-            if (!setSuccess) {
-                try {
-                    java.lang.reflect.Field f = c.getClass().getDeclaredField("aaptPath");
-                    f.setAccessible(true);
-                    f.set(c, aaptPath);
-                    setSuccess = true;
-//                    print("成功通过反射设置 aaptPath: " + aaptPath);
-                } catch (Exception e) { }
-            }
-            
-            if (!setSuccess) {
-//                 print("警告: 无法设置 aaptPath，将使用默认值。可用字段:");
-//                 for(java.lang.reflect.Field f : c.getClass().getDeclaredFields()) {
-//                     print(" - " + f.getName());
-//                 }
-            }
 
             // 在构建之前，修复资源文件中的私有引用和不支持的属性
             try {
@@ -128,77 +93,20 @@ public class Aapt2Manager {
                 print("修复资源文件时发生异常: " + e.getMessage());
                 e.printStackTrace();
             }
-
-            ApkBuilder apkBuilder = new ApkBuilder(new ExtFile(resDir),c);
-            File outFile = new File(resDir, "dist" + File.separator + "res.apk" );
-            // 确保输出文件的父目录存在，防止 aapt2 报错 "系统找不到指定的文件"
-            if (!outFile.getParentFile().exists()) {
-                outFile.getParentFile().mkdirs();
-            }
             try {
-                apkBuilder.build(outFile);
+                ensureIdDeclarations(new File(resDir, "res"));
             } catch (Exception e) {
-                print("ApkBuilder 构建失败，尝试打印详细错误...");
-                // 尝试重现错误并获取详细日志
-                try {
-                     // 检查关键文件是否存在，辅助定位问题
-                     File frameworkFile = new File(ConfigLocalConsts.getLocalResPathFramework(), "1.apk");
-                     if (!frameworkFile.exists()) {
-                         print("错误: Framework 文件不存在: " + frameworkFile.getAbsolutePath());
-                     }
-                     File resZip = new File(resDir, "build" + File.separator + "resources.zip");
-                     if (!resZip.exists()) {
-                         print("错误: resources.zip (编译产物) 不存在: " + resZip.getAbsolutePath());
-                     }
-
-                     String debugCmd = String.format("\"%s\" link -o \"%s\" --allow-reserved-package-id --package-id 127 --min-sdk-version 24 --target-sdk-version 30 --version-code 1 --version-name 1.0.0 --no-auto-version --no-version-vectors --no-version-transitions --no-resource-deduping --no-compile-sdk-metadata --warn-manifest-validation -I \"%s\" --manifest \"%s\" \"%s\"",
-                            ConfigLocalConsts.getAapt2Path(),
-                            new File(resDir, "dist" + File.separator + "error_debug.apk").getAbsolutePath(),
-                            ConfigLocalConsts.getLocalResPathFramework() + File.separator + "1.apk",
-                            new File(resDir, "AndroidManifest.xml").getAbsolutePath(),
-                            new File(resDir, "build" + File.separator + "resources.zip").getAbsolutePath()
-                     );
-                     print("正在运行调试命令: " + debugCmd);
-                     ExeCmdInSubProcessUtil cmd = new ExeCmdInSubProcessUtil();
-                     // 创建一个临时文件来捕获输出，或者依赖 ExeCmdInSubProcessUtil 的内部打印
-                     // 这里假设 execWindowsCmd 会打印输出到控制台/日志
-                     cmd.execWindowsCmd(debugCmd, false, null);
-                } catch (Exception ex) {
-                    print("调试命令执行也失败了: " + ex.getMessage());
-                }
-                throw new RuntimeException(e);
-            }
-
-            File resourcesFile=new File(gameDecompilePath + File.separator + "resources.txt");
-            if (!resourcesFile.exists()) {
-                try {
-                    resourcesFile.createNewFile();
-                } catch (IOException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            //开始获取id
-            String jarsigncmd = String.format("%s dump resources %s", ConfigLocalConsts.getAapt2Path(), outFile);
-//            }
-            print(jarsigncmd);
-            //系统命令
-
-            try {
-                ExeCmdInSubProcessUtil cmdInSubProcess = new ExeCmdInSubProcessUtil();
-                cmdInSubProcess.execWindowsCmd(jarsigncmd,false,resourcesFile);
-            } catch (Exception var15) {
-                try {
-                    throw new AndrolibException(var15);
-                } catch (AndrolibException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-            ResourcesTxtConverter.main(gameDecompilePath + File.separator + "resources.txt",gameDecompilePath + File.separator + "ids.txt");
-            try {
-                //aapt重新构建资源与映射ids
-            Aapt2Manager.aapt2GetIds(new File(resDir, "AndroidManifest.xml"), new File(resDir, "res"), gameDecompilePath);
-        } catch (Exception e) {
+                print("补齐 @id 声明失败: " + e.getMessage());
                 e.printStackTrace();
+            }
+            try {
+                Aapt2Manager.aapt2GetIds(new File(resDir, "AndroidManifest.xml"), new File(resDir, "res"), gameDecompilePath);
+                File aapt2IdsFile = new File(aapt2IdsTxtPath);
+                if (aapt2IdsFile.exists() && !new File(idsTxtPath).exists()) {
+                    FileUtil.copyFile(aapt2IdsTxtPath, idsTxtPath);
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
             }
 
             // 从 public.xml 中读取数据存储到 publicMap
@@ -206,7 +114,8 @@ public class Aapt2Manager {
             readPublicXml(sdkPublicXmlPath, publicSdkMap);
 //
 //        // 从 ids.txt 中读取数据存储到 idsMap
-            idsMap=readIdsFile(gameDecompilePath + File.separator + "ids.txt");
+            String idsSourcePath = new File(idsTxtPath).exists() ? idsTxtPath : aapt2IdsTxtPath;
+            idsMap = readIdsFile(idsSourcePath);
 
             //用来给自己看的，无代码校验用途
 //            outputMapsToFile(gameDecompilePath + File.separator + "output.txt", publicMap, idsMap);
@@ -470,15 +379,46 @@ public class Aapt2Manager {
 
     public static  HashMap<String, String> readIdsFile(String filePath) {
         HashMap<String, String> idsMap = new HashMap<>();
+        File f = new File(filePath);
+        if (!f.exists()) {
+            return idsMap;
+        }
         try (BufferedReader br = new BufferedReader(new FileReader(filePath))) {
             String line;
             while ((line = br.readLine()) != null) {
-                // 解析每行的 name 和 id，只保留 name 的最后一个部分作为 key
-                String[] parts = line.split(" = ");
+                String t = line.trim();
+                if (t.isEmpty()) {
+                    continue;
+                }
+                String name = null;
+                String id = null;
+
+                String[] parts = t.split(" = ");
                 if (parts.length == 2) {
-                    String name = extractLastName(parts[0]).replace(".", "_"); // 提取 name 的最后一个部分
-                    String id = parts[1];
-                    idsMap.put(name, id);
+                    name = parts[0].trim();
+                    id = parts[1].trim();
+                } else if (t.contains("=")) {
+                    String[] parts2 = t.split("=");
+                    if (parts2.length == 2) {
+                        name = parts2[0].trim();
+                        id = parts2[1].trim();
+                    }
+                } else {
+                    String[] tokens = t.split("\\s+");
+                    if (tokens.length >= 2) {
+                        if (tokens[0].startsWith("0x")) {
+                            id = tokens[0].trim();
+                            name = tokens[1].trim();
+                        } else if (tokens[1].startsWith("0x")) {
+                            name = tokens[0].trim();
+                            id = tokens[1].trim();
+                        }
+                    }
+                }
+
+                if (name != null && id != null && !name.isEmpty() && !id.isEmpty()) {
+                    String key = extractLastName(name).replace(".", "_");
+                    idsMap.put(key, id);
                 }
             }
         } catch (IOException e) {
@@ -880,6 +820,94 @@ public class Aapt2Manager {
         }
     }
 
+    private static void ensureIdDeclarations(File resDir) throws IOException {
+        if (resDir == null || !resDir.isDirectory()) {
+            return;
+        }
+        File valuesDir = new File(resDir, "values");
+        if (!valuesDir.exists()) {
+            return;
+        }
+        File idsFile = new File(valuesDir, "ids.xml");
+        String idsXml;
+        if (idsFile.exists()) {
+            idsXml = FileUtil.ReadFile(idsFile.getAbsolutePath());
+            if (idsXml == null) idsXml = "";
+        } else {
+            idsXml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n</resources>\n";
+        }
+
+        Set<String> declared = new HashSet<>();
+        Matcher mDeclared = Pattern.compile("<item\\s+type\\s*=\\s*\"id\"\\s+name\\s*=\\s*\"([^\"]+)\"\\s*/?>").matcher(idsXml);
+        while (mDeclared.find()) {
+            String name = mDeclared.group(1);
+            if (name != null && !name.isEmpty()) {
+                declared.add(name);
+            }
+        }
+
+        Set<String> referenced = new HashSet<>();
+        collectIdRefsFromDir(new File(resDir, "layout"), referenced);
+        File[] subs = resDir.listFiles(File::isDirectory);
+        if (subs != null) {
+            for (File d : subs) {
+                String n = d.getName();
+                if (n != null && n.startsWith("layout-")) {
+                    collectIdRefsFromDir(d, referenced);
+                }
+            }
+        }
+
+        List<String> needAdd = new ArrayList<>();
+        for (String id : referenced) {
+            if (!declared.contains(id)) {
+                needAdd.add(id);
+            }
+        }
+        if (needAdd.isEmpty()) {
+            if (!idsFile.exists()) {
+                FileUtil.writeInFile(idsFile.getAbsolutePath(), idsXml);
+            }
+            return;
+        }
+        needAdd.sort(String::compareTo);
+
+        StringBuilder insert = new StringBuilder();
+        for (String id : needAdd) {
+            insert.append("    <item type=\"id\" name=\"").append(id).append("\" />\n");
+        }
+
+        int closeIdx = idsXml.lastIndexOf("</resources>");
+        String out;
+        if (closeIdx >= 0) {
+            out = idsXml.substring(0, closeIdx) + insert + idsXml.substring(closeIdx);
+        } else {
+            out = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" + insert + "</resources>\n";
+        }
+        FileUtil.writeInFile(idsFile.getAbsolutePath(), out);
+        print("已补齐缺失的 id 声明数量: " + needAdd.size() + " -> " + idsFile.getAbsolutePath());
+    }
+
+    private static void collectIdRefsFromDir(File dir, Set<String> out) throws IOException {
+        if (dir == null || !dir.isDirectory()) {
+            return;
+        }
+        File[] files = dir.listFiles((d, name) -> name != null && name.endsWith(".xml"));
+        if (files == null) return;
+        Pattern p = Pattern.compile("@id/([A-Za-z0-9_]+)");
+        for (File f : files) {
+            String c = FileUtil.ReadFile(f.getAbsolutePath());
+            if (c == null) continue;
+            Matcher m = p.matcher(c);
+            while (m.find()) {
+                String id = m.group(1);
+                if (id != null && !id.isEmpty()) {
+                    out.add(id);
+                }
+            }
+        }
+    }
+
     public static void aapt2GetIds(File manifest, File resDir, String gameDecompilePath) throws AndrolibException, InterruptedException {
 //        List<String> compileCommand = new ArrayList(cmd);
         File resourcesZip = null;
@@ -908,7 +936,8 @@ public class Aapt2Manager {
             //系统命令
 
             try {
-                cmdInSubProcess.execWindowsCmd(jarsigncmd,true);
+                File compileLog = new File(gameDecompilePath + File.separator + "aapt2_compile.log");
+                cmdInSubProcess.execWindowsCmd(jarsigncmd, true, compileLog);
             } catch (Exception var15) {
                 throw new AndrolibException(var15);
             }
@@ -941,7 +970,8 @@ public class Aapt2Manager {
             //系统命令
 
             try {
-                cmdInSubProcess.execWindowsCmd(jarsigncmd,true);
+                File linkLog = new File(gameDecompilePath + File.separator + "aapt2_link_emit_ids.log");
+                cmdInSubProcess.execWindowsCmd(jarsigncmd, true, linkLog);
             } catch (Exception var15) {
                 throw new AndrolibException(var15);
             }

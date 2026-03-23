@@ -197,6 +197,13 @@ public final class ConfigApplier {
             boolean need = cfg.requireBool01("need-sdk-privacy-activity", "是否需要SDK的隐私页面");
             PackInfo.getInstance().setNeedSDKPrivacyActivity(need);
         }
+        if (cfg.all().containsKey("resizeable-activity")) {
+            boolean enable = cfg.requireBool01("resizeable-activity", "是否允许应用分屏/多窗口（android:resizeableActivity）");
+            PackInfo.getInstance().setResizeableActivity(enable);
+        } else if (cfg.all().containsKey("resizeableActivity")) {
+            boolean enable = cfg.requireBool01("resizeableActivity", "是否允许应用分屏/多窗口（android:resizeableActivity）");
+            PackInfo.getInstance().setResizeableActivity(enable);
+        }
 
         // === 其他主体自定义：全部透传到 LocalSubjectConfig ===
         Set<String> knownKeys = new HashSet<>(Arrays.asList(
@@ -207,7 +214,8 @@ public final class ConfigApplier {
                 "platform-id","platform-name","platform-res-path",
                 "advert-name","advert-min","sdkParams","channelParams",
                 "sdk-pid","sdk-appId","sdk-appKey","sdk-gameId","sdk-gameName","sdk-packageId",
-                "sdk-config","sign","need-sdk-privacy-activity"
+                "sdk-config","sign","need-sdk-privacy-activity",
+                "resizeable-activity","resizeableActivity"
         ));
 
         for (Map.Entry<String, String> e : cfg.all().entrySet()) {

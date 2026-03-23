@@ -18,19 +18,34 @@ public class ExeCmdInSubProcessUtil {
     public void execWindowsCmd(List<String> commands, boolean needLog) throws Exception {
         execWindowsCmdApi(commands, needLog, null);
     }
+    public void execWindowsCmd(List<String> commands, boolean needLog, File outputFile) throws Exception {
+        execWindowsCmdApi(commands, needLog, outputFile);
+    }
 
     public void execWindowsCmdApi(String cmd, boolean needLog, File outputFile) throws Exception {
-        List<String> commands = Arrays.asList(cmd.split(" "));
-        execWindowsCmdApi(commands, needLog, outputFile);
+        String osName = System.getProperty("os.name");
+        if (osName != null && osName.toLowerCase().contains("windows")) {
+            execWindowsCmdApi(Arrays.asList("cmd", "/c", cmd), needLog, outputFile);
+        } else {
+            execWindowsCmdApi(Arrays.asList("bash", "-lc", cmd), needLog, outputFile);
+        }
     }
 
     public void execWindowsCmdApi(List<String> commands, boolean needLog, File outputFile) throws Exception {
         System.out.println("Commands: " + commands);
         ProcessBuilder builder = new ProcessBuilder(commands);
-        builder.redirectErrorStream(needLog); // 合并标准输出和错误流
-        // 4. 重定向输出到文件（关键！）
-        if (outputFile!=null&&outputFile.exists()){
-            builder.redirectOutput(outputFile); // 标准输出写入文件
+        boolean redirectToFile = outputFile != null;
+        if (redirectToFile) {
+            if (outputFile.getParentFile() != null && !outputFile.getParentFile().exists()) {
+                outputFile.getParentFile().mkdirs();
+            }
+            if (!outputFile.exists()) {
+                outputFile.createNewFile();
+            }
+            builder.redirectErrorStream(true);
+            builder.redirectOutput(outputFile);
+        } else {
+            builder.redirectErrorStream(needLog); // 合并标准输出和错误流
         }
         Process process = builder.start();
 

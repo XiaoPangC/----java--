@@ -245,17 +245,19 @@ public class BasePackServer {
         manager.elementRoot.attribute("package").setValue(PackInfo.getInstance().getPackageName());
     }
 
-    //不允许多屏展示
+    //分屏/多窗口展示
     private void applicationResizeableActivity() {
+        Boolean override = PackInfo.getInstance().getResizeableActivity();
+        String value = (override != null && override) ? "true" : "false";
         boolean containValue = false;
         for (Attribute attribute : manager.elementApplication.attributes()) {
-            if (attribute.getName().equals("resizeableActivity")) {
-                manager.elementApplication.attributeValue(attribute.getName(), "false");
+            if (attribute.getName().equals("resizeableActivity") || attribute.getName().contains("resizeableActivity")) {
+                attribute.setValue(value);
                 containValue = true;
             }
         }
         if (!containValue) {
-            manager.elementApplication.addAttribute("android:resizeableActivity", "false");
+            manager.elementApplication.addAttribute("android:resizeableActivity", value);
         }
     }
     private void applicationHardwareAccelerated() {

@@ -17,9 +17,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -366,13 +363,34 @@ public class ResourceManager {
             return null;
         }
         List<HashMap<String, File>> valuesList = new ArrayList<>();
+        File[] files = dirs.listFiles();
+        if (files == null) {
+            return valuesList;
+        }
         //遍历所需要特殊处理的资源名
-        for (File gameValueFile : dirs.listFiles()) {
+        for (File gameValueFile : files) {
+            if (gameValueFile == null || !gameValueFile.isFile()) {
+                continue;
+            }
+            String fileName = gameValueFile.getName();
+            if (fileName == null || fileName.isEmpty()) {
+                continue;
+            }
+            if (fileName.startsWith(".")) {
+                continue;
+            }
+            if (!fileName.endsWith(".xml")) {
+                continue;
+            }
             if (gameValueFile.getName().contains("value") || gameValueFile.getName().contains("public")) {
                 continue;
             }
             //读取文件里面的属性是什么类型
+            FLogger.d("getListValues 解析values文件: " + gameValueFile.getAbsolutePath());
             Document document = XmlUtils.readXml(gameValueFile.getAbsolutePath());
+            if (document == null) {
+                continue;
+            }
             if (document.getRootElement().elements().size() != 0) {
                 Element element = document.getRootElement().elements().get(0);
                 String xmlType = element.getName();

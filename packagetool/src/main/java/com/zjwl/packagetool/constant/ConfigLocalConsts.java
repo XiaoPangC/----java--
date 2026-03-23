@@ -63,6 +63,10 @@ public class ConfigLocalConsts {
      */
     public static String getZipAlignPath() {
         String ext = isWindows() ? ".exe" : "";
+        String macToolsPath = FileUtil.getFilePath(getBaseLocalPath(), "Data", "MacTools", "zipalign" + ext);
+        if (new File(macToolsPath).exists()) {
+            return macToolsPath;
+        }
         String buildToolsPath = FileUtil.getFilePath(getBaseLocalPath(), "Data", "Tools", "lib", "build-tools", "zipalign" + ext);
         if (new File(buildToolsPath).exists()) {
             return buildToolsPath;
@@ -72,11 +76,69 @@ public class ConfigLocalConsts {
 
     public static String getAapt2Path() {
         String ext = isWindows() ? ".exe" : "";
-        return FileUtil.getFilePath(getBaseLocalPath(), "Data", "Tools", "lib", "build-tools", "aapt2" + ext);
+        String macToolsPath = FileUtil.getFilePath(getBaseLocalPath(), "Data", "MacTools", "aapt2" + ext);
+        if (new File(macToolsPath).exists()) {
+            return macToolsPath;
+        }
+        String local = FileUtil.getFilePath(getBaseLocalPath(), "Data", "Tools", "lib", "build-tools", "aapt2" + ext);
+        if (new File(local).exists()) {
+            return local;
+        }
+        String localFallback = FileUtil.getFilePath(getBaseLocalPath(), "Data", "Tools", "aapt2" + ext);
+        if (new File(localFallback).exists()) {
+            return localFallback;
+        }
+        String fromSdk = findAapt2FromAndroidSdk();
+        if (fromSdk != null) {
+            return fromSdk;
+        }
+        return "aapt2" + ext;
+    }
+
+    private static String findAapt2FromAndroidSdk() {
+        String ext = isWindows() ? ".exe" : "";
+        String[] envKeys = new String[]{"ANDROID_SDK_ROOT", "ANDROID_HOME", "ANDROID_SDK_HOME"};
+        for (String k : envKeys) {
+            String sdkRoot = System.getenv(k);
+            if (sdkRoot == null || sdkRoot.trim().isEmpty()) {
+                continue;
+            }
+            File buildToolsDir = new File(sdkRoot, "build-tools");
+            String found = pickNewestBuildToolBinary(buildToolsDir, "aapt2" + ext);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static String pickNewestBuildToolBinary(File buildToolsDir, String binaryName) {
+        if (buildToolsDir == null || !buildToolsDir.isDirectory()) {
+            return null;
+        }
+        File[] versions = buildToolsDir.listFiles(File::isDirectory);
+        if (versions == null || versions.length == 0) {
+            return null;
+        }
+        File best = null;
+        for (File v : versions) {
+            File candidate = new File(v, binaryName);
+            if (!candidate.isFile()) {
+                continue;
+            }
+            if (best == null || v.getName().compareTo(best.getParentFile().getName()) > 0) {
+                best = candidate;
+            }
+        }
+        return best == null ? null : best.getAbsolutePath();
     }
 
     public static String getApkSignerPath() {
         String ext = isWindows() ? ".bat" : "";
+        String macToolsPath = FileUtil.getFilePath(getBaseLocalPath(), "Data", "MacTools", "apksigner" + ext);
+        if (new File(macToolsPath).exists()) {
+            return macToolsPath;
+        }
         return FileUtil.getFilePath(getBaseLocalPath(), "Data", "Tools", "lib", "build-tools", "apksigner" + ext);
     }
 
@@ -147,6 +209,10 @@ public class ConfigLocalConsts {
      * 获取当前打包工具的framework路径
      */
     public static String getLocalResPathFramework() {
+        String macToolsFramework = FileUtil.getFilePath(getBaseLocalPath(), "Data", "MacTools", "framework");
+        if (new File(macToolsFramework).exists()) {
+            return macToolsFramework;
+        }
         return FileUtil.getFilePath(getBaseLocalPath(),"Data" , "Tools","framework");
     }
 
